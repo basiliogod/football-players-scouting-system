@@ -1,0 +1,18 @@
+# Manipulação e processamento de dados
+pandas>=2.2.0
+numpy>=1.26.4
+
+# Machine Learning
+scikit-learn>=1.4.2
+
+# Visualização de dados
+plotly>=5.20.0
+matplotlib>=3.8.4
+mplsoccer>=1.2.4
+
+# Interface Web Interativa
+streamlit>=1.33.0
+
+# Ambiente de exploração
+jupyter>=1.0.0
+ipykernel>=6.29.4
