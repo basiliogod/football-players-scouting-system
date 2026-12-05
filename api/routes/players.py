@@ -1,0 +1,91 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from api.dependencies import get_model
+from api.schemas import PlayerSummary, PlayerDetail
+from src.scouting_model import PositionScoutingModel
+from src.position_splitter import PositionDatasetSplitter
+
+router = APIRouter(prefix="/players", tags=["Players"])
+
+
+def _build_player_detail(row, feature_cols: list[str]) -> PlayerDetail:
+    raw_stats = {col: round(float(row[col]), 3) for col in feature_cols}
+    pct_stats = {col: float(row[f"{col}_pct"]) for col in feature_cols if f"{col}_pct" in row}
+    team_stats = {
+        col: round(float(row[col]), 3)
+        for col in PositionDatasetSplitter.TEAM_CONTEXT_COLS
+        if col in row
+    }
+
+    return PlayerDetail(
+        player_id=row["player_id"],
+        Player=row["Player"],
+        Nation=str(row["Nation"]),
+        Pos=str(row["Pos"]),
+        Squad=str(row["Squad"]),
+        Comp=str(row["Comp"]),
+        Age=float(row["Age"]),
+        Total_Min=int(row["Total_Min"]),
+        Total_MP=int(row["Total_MP"]),
+        Total_Starts=int(row["Total_Starts"]),
+        Seasons_Included=str(row["Seasons_Included"]),
+        Cluster=int(row["Cluster"]),
+        PC1=float(row["PC1"]),
+        PC2=float(row["PC2"]),
+        raw_stats=raw_stats,
+        percentile_stats=pct_stats,
+        team_stats=team_stats,
+    )
+
+
+@router.get("/{position}", response_model=list[PlayerSummary])
+def list_players_by_position(
+    position: str,
+    search: str | None = Query(None, description="Filtrar por nome ou clube"),
+    league: str | None = Query(None, description="Filtrar por liga"),
+    max_age: int | None = Query(None, description="Idade máxima"),
+    model: PositionScoutingModel = Depends(get_model),
+):
+    """Lista todos os jogadores disponíveis numa macro-posição com filtros opcionais."""
+    df = model.df_clustered.copy()
+
+    if search:
+        mask = (
+            df["Player"].str.contains(search, case=False, na=False) |
+            df["Squad"].str.contains(search, case=False, na=False)
+        )
+        df = df[mask]
+    if league and league.lower() != "todas":
+        df = df[df["Comp"].str.contains(league, case=False, na=False)]
+    if max_age is not None:
+        df = df[df["Age"] <= max_age]
+
+    df = df.sort_values("Player")
+    return [
+        PlayerSummary(
+            player_id=r["player_id"],
+            Player=r["Player"],
+            Nation=str(r["Nation"]),
+            Pos=str(r["Pos"]),
+            Squad=str(r["Squad"]),
+            Comp=str(r["Comp"]),
+            Age=float(r["Age"]),
+            Total_Min=int(r["Total_Min"]),
+            Cluster=int(r["Cluster"]),
+        )
+        for _, r in df.iterrows()
+    ]
+
+
+@router.get("/{position}/{player_id}", response_model=PlayerDetail)
+def get_player_profile(
+    position: str,
+    player_id: str,
+    model: PositionScoutingModel = Depends(get_model),
+):
+    """Devolve as métricas reais, percentis e contexto de equipa de um jogador específico."""
+    df = model.df_clustered
+    match = df[df["player_id"] == player_id]
+    if match.empty:
+        raise HTTPException(status_code=404, detail=f"Jogador '{player_id}' não encontrado em {position}.")
+
+    return _build_player_detail(match.iloc[0], model.feature_cols)
