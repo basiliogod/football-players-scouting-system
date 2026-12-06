@@ -18,7 +18,21 @@ def get_similar_players(
     same_cluster_only: bool = Query(False),
     model: PositionScoutingModel = Depends(get_model),
 ):
-    """Calcula e devolve os jogadores mais semelhantes ao jogador alvo com filtros dinâmicos."""
+    """
+    Calcula e devolve os jogadores mais semelhantes ao jogador alvo com filtros dinâmicos.
+    
+    Entradas:
+        position: str - Macro-posição dos jogadores (ex: FW, MF, DF, GK)
+        player_id: str - ID do jogador alvo
+        top_n: int - Número de jogadores semelhantes a retornar
+        max_age: int | None - Idade máxima dos jogadores semelhantes
+        min_minutes: int | None - Mínimo de minutos jogados pelos jogadores semelhantes
+        league: str | None - Liga para filtrar os jogadores semelhantes
+        same_cluster_only: bool - Se verdadeiro, apenas considera jogadores no mesmo cluster
+        model: PositionScoutingModel - Modelo carregado na memória para a posição especificada (injetado pelo Depends)
+    Saída:
+        ScoutingResponse - Objeto contendo o perfil do jogador alvo e uma lista de recomendados.
+    """
     df = model.df_clustered
     match = df[df["player_id"] == player_id]
     if match.empty:

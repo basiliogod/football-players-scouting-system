@@ -8,6 +8,14 @@ router = APIRouter(prefix="/players", tags=["Players"])
 
 
 def _build_player_detail(row, feature_cols: list[str]) -> PlayerDetail:
+    """
+    Constrói um objeto PlayerDetail a partir de uma linha do DataFrame e das colunas de características.
+    Entradas:
+        row: pd.Series - Linha do DataFrame contendo os dados do jogador
+        feature_cols: list[str] - Lista de colunas de características a serem incluídas nos raw_stats e percentile_stats
+    Saída:
+        PlayerDetail - Objeto contendo informações detalhadas do jogador, incluindo métricas reais, percentis e contexto de equipa.
+    """
     raw_stats = {col: round(float(row[col]), 3) for col in feature_cols}
     pct_stats = {col: float(row[f"{col}_pct"]) for col in feature_cols if f"{col}_pct" in row}
     team_stats = {
@@ -45,7 +53,18 @@ def list_players_by_position(
     max_age: int | None = Query(None, description="Idade máxima"),
     model: PositionScoutingModel = Depends(get_model),
 ):
-    """Lista todos os jogadores disponíveis numa macro-posição com filtros opcionais."""
+    """
+    Lista todos os jogadores disponíveis numa macro-posição com filtros opcionais.
+    
+    Entradas:
+        position: str - Macro-posição dos jogadores (ex: FW, MF, DF, GK)
+        search: str | None - Texto para filtrar por nome ou clube
+        league: str | None - Liga para filtrar
+        max_age: int | None - Idade máxima
+        model: PositionScoutingModel - Modelo carregado na memória para a posição especificada (injetado pelo Depends)
+    Saída:
+        list[PlayerSummary] - Lista de resumos de jogadores que atendem aos critérios de filtro.
+    """
     df = model.df_clustered.copy()
 
     if search:
@@ -82,7 +101,15 @@ def get_player_profile(
     player_id: str,
     model: PositionScoutingModel = Depends(get_model),
 ):
-    """Devolve as métricas reais, percentis e contexto de equipa de um jogador específico."""
+    """
+    Devolve as métricas reais, percentis e contexto de equipa de um jogador específico.
+    Entradas:
+        position: str - Macro-posição dos jogadores (ex: FW, MF, DF, GK)
+        player_id: str - ID do jogador
+        model: PositionScoutingModel - Modelo carregado na memória para a posição especificada (injetado pelo Depends)
+    Saída:
+        PlayerDetail - Objeto contendo informações detalhadas do jogador, incluindo métricas reais, percentis e contexto de equipa.
+    """
     df = model.df_clustered
     match = df[df["player_id"] == player_id]
     if match.empty:

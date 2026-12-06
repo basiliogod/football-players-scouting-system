@@ -9,19 +9,28 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.scouting_model import PositionScoutingModel
 
+# Lista de posições válidas e dicionário para armazenar os modelos carregados na memória
 VALID_POSITIONS = ["GK", "DF", "MF", "FW"]
 _LOADED_MODELS: dict[str, PositionScoutingModel] = {}
 
 
 def load_models_into_memory():
-    """Carrega os 4 modelos serializados na memória durante o arranque da API."""
+    """
+    Carrega os 4 modelos serializados na memória durante o arranque da API.
+    """
     models_dir = ROOT_DIR / "models"
     for pos in VALID_POSITIONS:
         _LOADED_MODELS[pos] = PositionScoutingModel.load(pos, models_dir=str(models_dir))
 
 
 def get_model(position: str) -> PositionScoutingModel:
-    """Dependência FastAPI que valida a posição e devolve o respetivo modelo carregado."""
+    """
+    Dependência FastAPI que valida a posição e devolve o respetivo modelo carregado.
+    Entradas:
+        position: str - Posição do jogador (GK, DF, MF, FW)
+    Saídas:
+        PositionScoutingModel - Modelo carregado na memória para a posição especificada
+    """
     pos = position.upper().strip()
     if pos not in _LOADED_MODELS:
         raise HTTPException(
