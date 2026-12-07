@@ -199,7 +199,7 @@ class PositionScoutingModel:
         display_cols = ["Player", "Age", "Nation", "Squad", "Comp", "Pos", "Cluster", "Similarity_%"] + self.feature_cols[:6]
         return results.sort_values("Similarity_%", ascending=False)[display_cols].head(top_n)
 
-    def save(self, models_dir: str = "models", processed_dir: str = "data/processed") -> Path:
+    def save(self, models_dir: str = "models", processed_dir: str = "data/clustered") -> Path:
         """
         Serializa o modelo completo (.joblib) e guarda o CSV com clusters e percentis.
         Entradas:

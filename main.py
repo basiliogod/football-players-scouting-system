@@ -14,7 +14,7 @@ def train_and_serialize_all(datasets_pos: dict) -> dict[str, PositionScoutingMod
     for pos_code, df_pos in datasets_pos.items():
         model = PositionScoutingModel(position_code=pos_code)
         model.fit(df_pos)
-        model_path = model.save(models_dir="models", processed_dir="data/processed")
+        model_path = model.save(models_dir="models", processed_dir="data/clustered")
         trained_models[pos_code] = model
 
         var_exp = model.pca.explained_variance_ratio_.sum() * 100
