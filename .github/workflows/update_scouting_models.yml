@@ -26,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install -r api/requirements.txt kaggle
+          pip install -r api/requirements.txt kaggle six
 
       - name: Download latest 2026/2027 dataset from Kaggle
         env:
