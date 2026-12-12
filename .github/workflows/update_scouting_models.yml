@@ -1,0 +1,63 @@
+name: Update 2026/2027 Dataset & Retrain Scouting Models
+
+on:
+  schedule:
+    # Corre todas as segundas e quintas-feiras às 08:00 UTC
+    - cron: "0 8 * * 1,4"
+  workflow_dispatch: # Permite também correr manualmente com um clique no separador "Actions" do GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-retrain:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r api/requirements.txt kaggle
+
+      - name: Download latest 2026/2027 dataset from Kaggle
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          mkdir -p /tmp/kaggle_download
+          kaggle datasets download -d hubertsidorowicz/football-players-stats-2026-2027 -f players_data-2026_2027.csv -p /tmp/kaggle_download --unzip
+          cp /tmp/kaggle_download/players_data-2026_2027.csv data/raw/players_data-2026_2027.csv
+
+      - name: Check if 2026/2027 dataset changed
+        id: check_diff
+        run: |
+          if git diff --quiet data/raw/players_data-2026_2027.csv; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "Nenhuma atualização detetada no dataset 2026/2027."
+          else
+            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "Nova atualização detetada! A iniciar retreino dos modelos..."
+          fi
+
+      - name: Run ETL and retrain scouting models
+        if: steps.check_diff.outputs.changed == 'true'
+        run: |
+          python scripts/update_pipeline.py
+
+      - name: Commit and push updated data & models
+        if: steps.check_diff.outputs.changed == 'true'
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/raw/players_data-2026_2027.csv data/processed/ models/
+          git commit -m "chore(mlops): update 2026/27 stats and retrain position scouting models"
+          git push
