@@ -4,3 +4,4 @@ venv/
 *.pyc
 .vscode/
 .venv/
+.ipynb_checkpoints/
