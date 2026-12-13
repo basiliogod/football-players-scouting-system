@@ -58,6 +58,6 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add data/raw/players_data-2026_2027.csv data/processed/ models/
+          git add data/raw/players_data-2026_2027.csv data/processed/ data/clustered/ models/
           git commit -m "chore(mlops): update 2026/27 stats and retrain position scouting models"
           git push
