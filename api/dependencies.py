@@ -10,7 +10,7 @@ if str(ROOT_DIR) not in sys.path:
 from src.scouting_model import PositionScoutingModel
 
 # Lista de posições válidas e dicionário para armazenar os modelos carregados na memória
-VALID_POSITIONS = ["GK", "DF", "MF", "FW"]
+VALID_POSITIONS = ["GK", "CB", "FB", "DM_CM", "AM", "W", "ST"]
 _LOADED_MODELS: dict[str, PositionScoutingModel] = {}
 
 
@@ -27,7 +27,7 @@ def get_model(position: str) -> PositionScoutingModel:
     """
     Dependência FastAPI que valida a posição e devolve o respetivo modelo carregado.
     Entradas:
-        position: str - Posição do jogador (GK, DF, MF, FW)
+        position: str - Posição do jogador (GK, CB, FB, DM_CM, AM, W, ST)
     Saídas:
         PositionScoutingModel - Modelo carregado na memória para a posição especificada
     """

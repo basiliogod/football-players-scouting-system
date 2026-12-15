@@ -22,7 +22,7 @@ def get_similar_players(
     Calcula e devolve os jogadores mais semelhantes ao jogador alvo com filtros dinâmicos.
     
     Entradas:
-        position: str - Macro-posição dos jogadores (ex: FW, MF, DF, GK)
+        position: str - Macro-posição dos jogadores 
         player_id: str - ID do jogador alvo
         top_n: int - Número de jogadores semelhantes a retornar
         max_age: int | None - Idade máxima dos jogadores semelhantes

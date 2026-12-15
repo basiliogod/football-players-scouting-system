@@ -57,7 +57,7 @@ def list_players_by_position(
     Lista todos os jogadores disponíveis numa macro-posição com filtros opcionais.
     
     Entradas:
-        position: str - Macro-posição dos jogadores (ex: FW, MF, DF, GK)
+        position: str - Macro-posição dos jogadores 
         search: str | None - Texto para filtrar por nome ou clube
         league: str | None - Liga para filtrar
         max_age: int | None - Idade máxima
@@ -104,7 +104,7 @@ def get_player_profile(
     """
     Devolve as métricas reais, percentis e contexto de equipa de um jogador específico.
     Entradas:
-        position: str - Macro-posição dos jogadores (ex: FW, MF, DF, GK)
+        position: str - Macro-posição dos jogadores
         player_id: str - ID do jogador
         model: PositionScoutingModel - Modelo carregado na memória para a posição especificada (injetado pelo Depends)
     Saída:

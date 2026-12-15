@@ -11,7 +11,7 @@ def get_clusters_overview(position: str,model: PositionScoutingModel = Depends(g
     """
     Devolve as coordenadas PCA 2D de todos os jogadores e as médias de cada cluster.
     Entrada:
-        position: str - Posição do jogador (GK, DF, MF, FW)
+        position: str - Posição do jogador (GK, CB, FB, DM_CM, AM, W, ST)
         model: PositionScoutingModel - Modelo carregado na memória para a posição especificada (injetado pelo Depends)
     Saída:
         ClusterOverviewResponse - Estrutura de dados contendo a visão geral dos clusters para a posição especificada, incluindo pontos individuais e perfis de cluster.
