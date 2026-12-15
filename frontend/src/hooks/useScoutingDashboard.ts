@@ -77,7 +77,7 @@ function useRequest<T>(load: Loader<T> | null) {
 }
 
 export function useScoutingDashboard() {
-  const [position, setPosition] = useState<PositionCode>("FW");
+  const [position, setPosition] = useState<PositionCode>("GK");
   const [searchQuery, setSearchQuery] = useState("");
   const [preferredPlayerId, setPreferredPlayerId] = useState("");
   const [filters, setFilters] = useState(initialFilters);
