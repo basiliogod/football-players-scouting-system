@@ -1,4 +1,4 @@
-export type PositionCode = "GK" | "DF" | "MF" | "FW";
+export type PositionCode = "GK" | "CB" | "FB" | "DM_CM" | "AM" | "W" | "ST";
 
 export interface PlayerSummary {
   player_id: string;

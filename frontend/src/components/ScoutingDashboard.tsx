@@ -11,9 +11,12 @@ import RecommendationsTable from "./RecommendationsTable";
 import ScoutingFilters from "./ScoutingFilters";
 
 const POSITIONS: { code: PositionCode; label: string }[] = [
-  { code: "FW", label: "Avançados (FW)" },
-  { code: "MF", label: "Médios (MF)" },
-  { code: "DF", label: "Defesas (DF)" },
+  { code: "ST", label: "Pontas-de-Lança (ST)" },
+  { code: "W", label: "Extremos (W)" },
+  { code: "AM", label: "Médios Ofensivos (AM)" },
+  { code: "DM_CM", label: "Médios Centro (DM/CM)" },
+  { code: "FB", label: "Laterais (FB)" },
+  { code: "CB", label: "Centrais (CB)" },
   { code: "GK", label: "Guarda-Redes (GK)" },
 ];
 
