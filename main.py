@@ -33,7 +33,7 @@ def load_all_models() -> dict[str, PositionScoutingModel]:
     """Carrega os 4 modelos serializados a partir da pasta models/."""
     models = {}
     print("\nA carregar modelos serializados de 'models/'...")
-    for pos_code in ["GK", "DF", "MF", "FW"]:
+    for pos_code in ["GK", "CB", "FB", "DM_CM", "AM", "W", "ST"]:
         models[pos_code] = PositionScoutingModel.load(pos_code, models_dir="models")
         print(f"  -> [{pos_code}] Modelo carregado ({len(models[pos_code].df_clustered)} jogadores)")
     return models
@@ -43,11 +43,11 @@ def interactive_scouting_test(models: dict[str, PositionScoutingModel]):
     """Permite testar rapidamente uma pesquisa de scouting na consola."""
     while True:
         print("\n" + "-" * 55)
-        pos = input("Escolhe a posição para testar scouting (GK / DF / MF / FW) ou ENTER para sair: ").strip().upper()
+        pos = input("Escolhe a posição para testar scouting (GK / CB / FB / DM_CM / AM / W / ST) ou ENTER para sair: ").strip().upper()
         if not pos:
             break
         if pos not in models:
-            print("Posição inválida. Escolhe GK, DF, MF ou FW.")
+            print("Posição inválida. Escolhe GK, CB, FB, DM_CM, AM, W ou ST.")
             continue
 
         model = models[pos]
@@ -89,7 +89,7 @@ def main():
             interactive_scouting_test(models)
 
         elif escolha == "2":
-            datasets_pos = {pos: splitter.load_position_dataset(pos) for pos in ["GK", "DF", "MF", "FW"]}
+            datasets_pos = {pos: splitter.load_position_dataset(pos) for pos in ["GK", "CB", "FB", "DM_CM", "AM", "W", "ST"]}
             models = train_and_serialize_all(datasets_pos)
             interactive_scouting_test(models)
 
