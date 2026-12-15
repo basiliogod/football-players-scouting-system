@@ -13,26 +13,28 @@ from src.position_splitter import PositionDatasetSplitter
 
 class PositionScoutingModel:
     """
-    Pipeline de Machine Learning para uma posição específica (GK, DF, MF ou FW):
+    Pipeline de Machine Learning para uma posição específica (GK, CB, FB, DM_CM, AM, W ou ST):
     - Remove metadados e métricas coletivas da equipa antes da modelação.
     - Aplica StandardScaler, PCA e K-Means.
     - Calcula a matriz de Similaridade de Cosseno e percentis por métrica.
     - Permite serializar e carregar o modelo treinado em disco (.joblib).
     """
 
-    # Número padrão de clusters sugerido por posição
     DEFAULT_CLUSTERS = {
-        "GK": 3,  # Ex: Guarda-redes de equipa dominante, Guarda-redes reativo/defesa de remates, Especialista de penáltis/saída
-        "DF": 4,  # Ex: Central clássico/construtor, Lateral ofensivo/cruzador, Defesa agressivo/desarme, Central goleador/bola parada
-        "MF": 4,  # Ex: Médio defensivo/recuperador, Médio box-to-box, Organizador/criativo, Médio ofensivo/finalizador
-        "FW": 4,  # Ex: Avançado de referência/posicional, Avançado móvel/pressão, Avançado criativo/finalizador, Avançado de apoio/bola parada
+    "GK": 3,
+    "CB": 3,
+    "FB": 3,
+    "DM_CM": 3,
+    "AM": 3,
+    "W": 3,
+    "ST": 3,
     }
 
     def __init__(self, position_code: str, n_clusters: int | None = None, variance_threshold: float = 0.85, random_state: int = 42):
         """
         Inicializa o modelo de scouting para uma posição específica, definindo o número de clusters e a variância explicada pelo PCA.
         Entradas:
-        - position_code: Código da posição (GK, DF, MF, FW).
+        - position_code: Código da posição (GK, CB, FB, DM_CM, AM, W, ST).
         - n_clusters: Número de clusters para K-Means (opcional, padrão definido por posição).
         - variance_threshold: Percentagem de variância explicada pelo PCA (padrão 85%).
         - random_state: Semente para reprodutibilidade.
@@ -232,7 +234,7 @@ class PositionScoutingModel:
         Carrega um modelo serializado previamente guardado em disco.
         
         Entradas:
-        - position_code: Código da posição (ex: 'FW', 'MF', 'DF').
+        - position_code: Código da posição.
         - models_dir: Diretório onde o modelo serializado está guardado.
         Saídas:
         - Instância da classe PositionScoutingModel carregada.
