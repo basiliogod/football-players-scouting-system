@@ -8,7 +8,7 @@
 
 An end-to-end, production-ready **Football Player Scouting & Recruitment Platform** covering the **Top 5 European Leagues** (*Premier League, La Liga, Bundesliga, Serie A, Ligue 1*) across three consecutive seasons (**2024/25, 2025/26, and 2026/27**).
 
-The system transforms raw multi-season match logs into recency-weighted player profiles, segments athletes into tactical macro-positions (including hybrid roles), discovers latent tactical archetypes via **Principal Component Analysis (PCA)** and **K-Means Clustering**, ranks recruitment targets using **Cosine Similarity**, and delivers interactive visual comparisons through a **FastAPI + Next.js** web application backed by an automated **MLOps retraining pipeline**.
+The system transforms raw multi-season match logs into recency-weighted player profiles, segments athletes into **7 mutually exclusive tactical sub-positions** (resolving hybrid roles without duplication), discovers latent tactical archetypes via **Principal Component Analysis (PCA)** and **K-Means Clustering**, ranks recruitment targets using **Cosine Similarity**, and delivers interactive visual comparisons through a **FastAPI + Next.js** web application backed by an automated **MLOps retraining pipeline**.
 
 ---
 
@@ -22,34 +22,45 @@ The system transforms raw multi-season match logs into recency-weighted player p
   - **2 Seasons Available:** `60% / 40%` (most recent vs. older)
   - **1 Season Available:** `100%`
 
-### 2. Position Segmentation & Feature Isolation (`src/position_splitter.py`)
-- **Hybrid Role Inclusion:** Splits the unified player pool into four specialized macro-positions—**Goalkeepers (`GK`)**, **Defenders (`DF`)**, **Midfielders (`MF`)**, and **Forwards (`FW`)**. Players registered with dual roles (e.g., `FW,MF` or `DF,MF`) are evaluated across both positional datasets so versatile profiles are never missed in recruitment searches.
+### 2. Granular Tactical Sub-Position Segmentation (`src/position_splitter.py`)
+- **Exclusive 7-Role Classification (Zero Duplication):** Divides the unified player pool into seven specialized tactical sub-positions so every athlete is assigned to a single primary role:
+  - **Goalkeepers (`GK`)**
+  - **Center-Backs (`CB`)**
+  - **Full-Backs / Wing-Backs (`FB`)**
+  - **Defensive & Central Midfielders (`DM_CM`)**
+  - **Attacking Midfielders (`AM`)**
+  - **Wingers (`W`)**
+  - **Strikers (`ST`)**
+- **Hybrid Role Resolution:** Players listed with dual positions (e.g., `DF,MF` or `FW,MF`) are disambiguated using positional ordering combined with on-pitch statistical indicators (such as crossing volume `Crs_p90`, shooting rates `Sh/90`, and defensive actions `TklW_p90` / `Int_p90`).
 - **Strict Individual vs. Team Context Separation:** Retains team-level context metrics (`PPM`, `W_p90`, `+/-90`, `On-Off`, `Min%`) for scouting dashboards while strictly excluding them from unsupervised modeling inputs so clustering reflects individual tactical style rather than club strength.
 
 ### 3. Unsupervised Modeling & Similarity Engine (`src/scouting_model.py`)
-Each position is modeled independently via `PositionScoutingModel`:
-- **Standardization & Dimensionality Reduction:** Applies `StandardScaler` followed by **PCA** retaining $\ge 85\%$ of total explained variance (`8` to `10` principal components across positions), plus `PC1` and `PC2` projections for 2D tactical mapping.
-- **Tactical Archetype Clustering (`K-Means`):** Evaluates cluster cohesion via **Elbow Inertia** and **Silhouette Score**, partitioning players into interpretable tactical archetypes (`K = 3` for `GK`; `K = 4` for `DF`, `MF`, and `FW`).
+Each sub-position is modeled independently via `PositionScoutingModel`:
+- **Standardization & Dimensionality Reduction:** Applies `StandardScaler` followed by **PCA** retaining $\ge 85\%$ of total explained variance, plus `PC1` and `PC2` projections for 2D tactical mapping.
+- **Tactical Archetype Clustering (`K-Means`):** Evaluates cluster cohesion via **Elbow Inertia** and **Silhouette Score**, partitioning players into interpretable tactical archetypes across each sub-position.
 - **Cosine Similarity & Percentile Profiling:** Computes pairwise **Cosine Similarity** (`0–100%`) across standardized individual features and pre-computes within-position percentiles (`0–100`) for multi-axis radar comparisons.
 - **Artifact Serialization:** Persists complete trained pipelines (`scaler`, `pca`, `kmeans`, `similarity_matrix`, and enriched DataFrames) as compressed `.joblib` artifacts alongside enriched CSV exports in `data/clustered/`.
 
 ### 4. Production REST API (`api/`) & Interactive Web App (`frontend/`)
-- **FastAPI Backend (`api/`):** Loads serialized `.joblib` models into memory at startup (`lifespan`) and exposes typed REST endpoints (`/api/v1/players`, `/api/v1/scouting`, `/api/v1/clusters`) with Pydantic validation and CORS support.
-- **Next.js Frontend (`frontend/`):** Responsive dark-mode scouting dashboard featuring real-time player search, age/minutes/league/cluster filters, interactive **Percentile Radar Charts**, **2D PCA Tactical Scatter Maps**, and ranked similarity tables.
+- **FastAPI Backend (`api/`):** Loads all 7 serialized `.joblib` models into memory at startup (`lifespan`) and exposes typed REST endpoints (`/api/v1/players`, `/api/v1/scouting`, `/api/v1/clusters`) with Pydantic validation and CORS support.
+- **Next.js Frontend (`frontend/`):** Responsive dark-mode scouting dashboard featuring real-time player search across all 7 sub-positions, age/minutes/league/cluster filters, interactive **Percentile Radar Charts**, **2D PCA Tactical Scatter Maps**, and ranked similarity tables.
 
 ### 5. Automated MLOps Retraining Workflow (`.github/workflows/update_scouting_models.yml`)
 - Scheduled **GitHub Actions** pipeline running twice weekly (`Mon & Thu at 08:00 UTC`) that queries the Kaggle API for updates to the `2026/2027` dataset, checks file diffs, triggers `scripts/update_pipeline.py` only when new match data is detected, commits updated `.joblib` and `.csv` artifacts, and automatically triggers zero-downtime redeployment on **Render**.
 
 ---
 
-## Model Summary & Dataset Coverage
+## Sub-Position Coverage
 
-| Macro-Position | Code | Qualified Players | Individual Features | PCA Components | Explained Variance | Tactical Clusters ($K$) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Goalkeepers** | `GK` | $177$ | $12$ | $8$ | $90.9\%$ | $3$ |
-| **Defenders** | `DF` | $917$ | $14$ | $9$ | $87.2\%$ | $4$ |
-| **Midfielders** | `MF` | $1\,259$ | $19$ | $10$ | $85.8\%$ | $4$ |
-| **Forwards** | `FW` | $551$ | $20$ | $10$ | $86.4\%$ | $4$ |
+| Tactical Sub-Position | Code | Dataset File | Model Artifact |
+| :--- | :---: | :--- | :--- |
+| **Goalkeepers** | `GK` | `players_gk.csv` | `scouting_model_gk.joblib` |
+| **Center-Backs** | `CB` | `players_cb.csv` | `scouting_model_cb.joblib` |
+| **Full-Backs** | `FB` | `players_fb.csv` | `scouting_model_fb.joblib` |
+| **Defensive / Central Midfielders** | `DM_CM` | `players_dm_cm.csv` | `scouting_model_dm_cm.joblib` |
+| **Attacking Midfielders** | `AM` | `players_am.csv` | `scouting_model_am.joblib` |
+| **Wingers** | `W` | `players_w.csv` | `scouting_model_w.joblib` |
+| **Strikers** | `ST` | `players_st.csv` | `scouting_model_st.joblib` |
 
 ---
 
@@ -82,24 +93,27 @@ football-players-scouting-system/
 │
 ├── data/
 │   ├── raw/                               # Season datasets (2024_2025, 2025_2026, 2026_2027)
-│   ├── processed/                         # Weighted master profile & position-split CSVs
-│   └── clustered/                         # Enriched positional CSVs with Cluster, PC1/PC2 & percentiles
+│   ├── processed/                         # Weighted master profile & 7 sub-position CSVs
+│   └── clustered/                         # Enriched sub-position CSVs with Cluster, PC1/PC2 & percentiles
 │
 ├── models/                                # Serialized production ML pipelines (.joblib)
 │   ├── scouting_model_gk.joblib
-│   ├── scouting_model_df.joblib
-│   ├── scouting_model_mf.joblib
-│   └── scouting_model_fw.joblib
+│   ├── scouting_model_cb.joblib
+│   ├── scouting_model_fb.joblib
+│   ├── scouting_model_dm_cm.joblib
+│   ├── scouting_model_am.joblib
+│   ├── scouting_model_w.joblib
+│   └── scouting_model_st.joblib
 │
 ├── notebooks/
-│   └── scouting_pipeline_completo.ipynb   # End-to-end exploratory & modeling notebook
+│   └── scouting_pipeline.ipynb            # End-to-end exploratory & modeling notebook
 │
 ├── scripts/
 │   └── update_pipeline.py                 # Non-interactive ETL & retraining script for CI/CD
 │
 ├── src/                                   # Core Python ML & ETL package
 │   ├── data_processor.py                  # Multi-season cleaning, Per-90 & recency weighting
-│   ├── position_splitter.py               # Hybrid-aware positional segmentation
+│   ├── position_splitter.py               # Exclusive 7 sub-position tactical segmentation
 │   └── scouting_model.py                  # StandardScaler, PCA, K-Means, Cosine Similarity & persistence
 │
 ├── main.py                                # Interactive CLI runner for local pipeline execution
@@ -145,7 +159,6 @@ echo "NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1" > .env.local
 npm run dev
 ```
 Access the web application at `http://localhost:3000`.
-
 
 ---
 
