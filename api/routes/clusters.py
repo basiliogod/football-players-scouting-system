@@ -18,6 +18,7 @@ def get_clusters_overview(position: str,model: PositionScoutingModel = Depends(g
     """
     df = model.df_clustered
     profiles_df = model.get_cluster_profiles().reset_index()
+    cluster_labels = model.get_cluster_labels()
 
     points = [
         ClusterPoint(
@@ -37,6 +38,7 @@ def get_clusters_overview(position: str,model: PositionScoutingModel = Depends(g
         position=model.position_code,
         n_clusters=model.n_clusters,
         explained_variance_pct=round(float(model.pca.explained_variance_ratio_.sum() * 100), 1),
+        cluster_labels=cluster_labels,
         points=points,
         cluster_profiles=profiles_df.to_dict(orient="records"),
     )

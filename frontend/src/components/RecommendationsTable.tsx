@@ -89,8 +89,11 @@ export default function RecommendationsTable({
                     {player.Total_Min}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-indigo-300">
-                      C{player.Cluster}
+                    <span
+                      title={player.Cluster_Label}
+                      className="inline-block max-w-[160px] truncate rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300"
+                    >
+                      {player.Cluster_Label.split(" / ")[0]}
                     </span>
                   </td>
                   <td className="px-4 py-3">

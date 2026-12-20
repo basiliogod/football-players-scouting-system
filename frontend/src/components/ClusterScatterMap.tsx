@@ -28,6 +28,7 @@ export default function ClusterScatterMap({
 
   const clusters = Array.from({ length: overview.n_clusters }, (_, idx) => ({
     clusterId: idx,
+    label: overview.cluster_labels?.[idx] ?? `Perfil ${idx}`,
     points: overview.points.filter((p) => p.Cluster === idx),
   }));
 
@@ -39,6 +40,7 @@ export default function ClusterScatterMap({
           PC1: target.PC1,
           PC2: target.PC2,
           Cluster: target.Cluster,
+          Cluster_Label: target.Cluster_Label,
         },
       ]
     : [];
@@ -83,23 +85,28 @@ export default function ClusterScatterMap({
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const d = payload[0].payload;
+                const label =
+                  d.Cluster_Label ??
+                  overview.cluster_labels?.[d.Cluster] ??
+                  `Cluster ${d.Cluster}`;
                 return (
                   <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 shadow-xl">
                     <p className="font-bold text-white">{d.Player}</p>
                     <p className="text-slate-400">{d.Squad}</p>
-                    <p className="mt-1 text-emerald-400">
-                      Cluster {d.Cluster} • PC1: {d.PC1} | PC2: {d.PC2}
+                    <p className="mt-1 font-medium text-emerald-400">{label}</p>
+                    <p className="text-[11px] text-slate-500">
+                      PC1: {d.PC1} | PC2: {d.PC2}
                     </p>
                   </div>
                 );
               }}
             />
-            <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+            <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }} />
 
             {clusters.map((c) => (
               <Scatter
                 key={c.clusterId}
-                name={`Perfil ${c.clusterId}`}
+                name={c.label}
                 data={c.points}
                 fill={CLUSTER_COLORS[c.clusterId % CLUSTER_COLORS.length]}
                 fillOpacity={0.65}

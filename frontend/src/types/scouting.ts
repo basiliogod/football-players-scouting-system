@@ -5,11 +5,13 @@ export interface PlayerSummary {
   Player: string;
   Nation: string;
   Pos: string;
+  SubPos: string;
   Squad: string;
   Comp: string;
   Age: number;
   Total_Min: number;
   Cluster: number;
+  Cluster_Label: string;
 }
 
 export interface PlayerDetail extends PlayerSummary {
@@ -50,6 +52,7 @@ export interface ClusterOverviewResponse {
   position: string;
   n_clusters: number;
   explained_variance_pct: number;
+  cluster_labels: Record<number, string>;
   points: ClusterPoint[];
   cluster_profiles: Record<string, number>[];
 }

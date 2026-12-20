@@ -30,6 +30,60 @@ class PositionScoutingModel:
     "ST": 3,
     }
 
+    # Dicionário de mapeamento: (SubPosição, Métrica_Dominante) -> Rótulo Tático
+    TACTICAL_ARCHETYPES = {
+        "GK": {
+            "SoTA_p90": "Guarda-Redes Reativo / Alto Volume de Defesas",
+            "Saves_p90": "Guarda-Redes Reativo / Alto Volume de Defesas",
+            "CS%": "Guarda-Redes de Equipa Dominante / Baliza Segura",
+            "CS_p90": "Guarda-Redes de Equipa Dominante / Baliza Segura",
+            "PKsv_p90": "Especialista em Penáltis e Saídas",
+            "GA90": "Guarda-Redes Exposto / Defesa em Bloco Baixo",
+        },
+        "CB": {
+            "TklW_p90": "Central Agressivo / Duelo e Desarme",
+            "Int_p90": "Central Posicional / Antecipação e Corte",
+            "Gls_p90": "Central Dominante no Jogo Aéreo / Bola Parada",
+            "Ast_p90": "Central Construtor / Saída de Bola",
+            "Sh/90": "Central Ofensivo / Ameaça Aérea",
+        },
+        "FB": {
+            "Crs_p90": "Lateral Ofensivo / Ala Cruzador",
+            "Ast_p90": "Lateral Criativo / Apoio ao Último Terço",
+            "Gls_p90": "Ala de Profundidade / Chegada à Área",
+            "TklW_p90": "Lateral Defensivo / Contenção e Desarme",
+            "Int_p90": "Lateral Equilibrado / Cobertura Defensiva",
+        },
+        "DM_CM": {
+            "TklW_p90": "Médio Recuperador / Pivô Defensivo",
+            "Int_p90": "Médio Posicional / Equilíbrio e Interceção",
+            "Ast_p90": "Médio Construtor / Organizador Recuado",
+            "Gls_p90": "Médio Box-to-Box / Chegada à Área",
+            "Sh/90": "Médio Box-to-Box / Remate Exterior",
+        },
+        "AM": {
+            "Gls_p90": "Segundo Avançado / Médio Finalizador",
+            "G-PK_p90": "Segundo Avançado / Médio Finalizador",
+            "Ast_p90": "Criativo Clássico / Último Passe",
+            "Crs_p90": "Médio Ofensivo Exterior / Cruzador",
+            "TklW_p90": "Médio Ofensivo Pressionante / Intensidade",
+        },
+        "W": {
+            "Gls_p90": "Extremo Invertido / Finalizador Interior",
+            "Sh/90": "Extremo Vertical / Alta Cadência de Remate",
+            "Crs_p90": "Extremo Puro / Largura e Cruzamento",
+            "Ast_p90": "Extremo Criativo / Desequilíbrio e Assistência",
+            "TklW_p90": "Ala de Trabalho / Compromisso Defensivo",
+        },
+        "ST": {
+            "Gls_p90": "Ponta-de-Lança Matador / Referência de Área",
+            "G-PK_p90": "Ponta-de-Lança Matador / Referência de Área",
+            "Ast_p90": "Avançado Associativo / Falso 9",
+            "Off_p90": "Avançado de Profundidade / Ataque às Costas",
+            "TklW_p90": "Avançado Pressionante / Primeira Linha de Pressão",
+        },
+    }
+
     def __init__(self, position_code: str, n_clusters: int | None = None, variance_threshold: float = 0.85, random_state: int = 42):
         """
         Inicializa o modelo de scouting para uma posição específica, definindo o número de clusters e a variância explicada pelo PCA.
@@ -159,6 +213,49 @@ class PositionScoutingModel:
         summary = self.df_clustered.groupby("Cluster")[self.feature_cols].mean().round(2)
         summary.insert(0, "Num_Jogadores", self.df_clustered.groupby("Cluster").size())
         return summary
+
+    def get_cluster_labels(self) -> dict[int, str]:
+        """
+        Atribui automaticamente um nome tático semântico a cada cluster com base
+        na métrica individual mais acima da média da posição (maior Z-score do centroide).
+        Garante rótulos únicos mesmo que dois clusters partilhem a mesma métrica de topo.
+
+        Entradas:
+        - Nenhuma.
+        Saídas:
+        - Dicionário com {cluster_id: rótulo_tático}.
+        """
+        if self.df_clustered is None or self.X_scaled is None:
+            raise RuntimeError("O modelo ainda não foi treinado.")
+
+        df_scaled = pd.DataFrame(self.X_scaled, columns=self.feature_cols)
+        df_scaled["Cluster"] = self.df_clustered["Cluster"].values
+        centroids = df_scaled.groupby("Cluster").mean()
+
+        archetype_map = self.TACTICAL_ARCHETYPES.get(self.position_code, {})
+        labels: dict[int, str] = {}
+        used_names: set[str] = set()
+
+        for cluster_id, row in centroids.iterrows():
+            # Ordenar métricas da mais positiva para a menos positiva no centroide
+            sorted_metrics = row.sort_values(ascending=False).index.tolist()
+            assigned_name = None
+
+            for metric in sorted_metrics:
+                candidate = archetype_map.get(metric)
+                if candidate and candidate not in used_names:
+                    assigned_name = candidate
+                    break
+
+            # Fallback caso todas as métricas mapeadas já tenham sido atribuídas
+            if not assigned_name:
+                top_m = sorted_metrics[0].replace("_p90", "/90")
+                assigned_name = f"Perfil {self.position_code} (Destaque: {top_m})"
+
+            used_names.add(assigned_name)
+            labels[int(cluster_id)] = assigned_name
+
+        return labels
 
     def find_similar_players(self, player_name: str, top_n: int = 10,  max_age: int | None = None, league: str | None = None, same_cluster_only: bool = False) -> pd.DataFrame:
         """

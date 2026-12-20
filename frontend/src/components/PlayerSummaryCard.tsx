@@ -6,8 +6,8 @@ export default function PlayerSummaryCard({ target }: { target: PlayerDetail }) 
     <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-5">
       <div className="col-span-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
-          <Shield className="h-3.5 w-3.5" /> Jogador Alvo • Cluster{" "}
-          {target.Cluster}
+          <Shield className="h-3.5 w-3.5" /> Jogador Alvo • {" "}
+          {target.Cluster_Label}
         </span>
         <h2 className="mt-2 text-2xl font-bold text-white">
           {target.Player}

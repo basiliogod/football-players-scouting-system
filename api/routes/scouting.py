@@ -38,19 +38,16 @@ def get_similar_players(
     if match.empty:
         raise HTTPException(status_code=404, detail=f"Jogador '{player_id}' não encontrado em {position}.")
 
+    cluster_labels = model.get_cluster_labels()
     target_idx = match.index[0]
     target_row = df.loc[target_idx]
-    target_detail = _build_player_detail(target_row, model.feature_cols)
+    target_detail = _build_player_detail(target_row, model.feature_cols, cluster_labels)
 
-    # Calcular similaridade percentual [0 - 100%]
     scores = model.similarity_matrix[target_idx]
     results = df.copy()
     results["Similarity_pct"] = (((scores + 1) / 2) * 100).round(1)
-
-    # Remover o próprio jogador
     results = results[results.index != target_idx]
 
-    # Aplicar filtros de scouting
     if same_cluster_only:
         results = results[results["Cluster"] == target_row["Cluster"]]
     if max_age is not None:
@@ -68,11 +65,13 @@ def get_similar_players(
             Player=r["Player"],
             Nation=str(r["Nation"]),
             Pos=str(r["Pos"]),
+            SubPos=str(r.get("SubPos", r["Pos"])),
             Squad=str(r["Squad"]),
             Comp=str(r["Comp"]),
             Age=float(r["Age"]),
             Total_Min=int(r["Total_Min"]),
             Cluster=int(r["Cluster"]),
+            Cluster_Label=cluster_labels[int(r["Cluster"])],
             Similarity_pct=float(r["Similarity_pct"]),
             raw_stats={col: round(float(r[col]), 3) for col in model.feature_cols},
             percentile_stats={col: float(r[f"{col}_pct"]) for col in model.feature_cols if f"{col}_pct" in r},

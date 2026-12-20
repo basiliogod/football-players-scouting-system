@@ -11,6 +11,7 @@ class PlayerSummary(BaseModel):
     Age: float
     Total_Min: int
     Cluster: int
+    Cluster_Label: str
 
 # Schema for detailed player information
 class PlayerDetail(PlayerSummary):
@@ -53,3 +54,4 @@ class ClusterOverviewResponse(BaseModel):
     explained_variance_pct: float
     points: list[ClusterPoint]
     cluster_profiles: list[dict]
+    cluster_labels: dict[int, str]

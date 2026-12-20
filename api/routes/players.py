@@ -7,7 +7,7 @@ from src.position_splitter import PositionDatasetSplitter
 router = APIRouter(prefix="/players", tags=["Players"])
 
 
-def _build_player_detail(row, feature_cols: list[str]) -> PlayerDetail:
+def _build_player_detail(row, feature_cols: list[str], cluster_labels: dict[int, str]) -> PlayerDetail:
     """
     Constrói um objeto PlayerDetail a partir de uma linha do DataFrame e das colunas de características.
     Entradas:
@@ -23,12 +23,14 @@ def _build_player_detail(row, feature_cols: list[str]) -> PlayerDetail:
         for col in PositionDatasetSplitter.TEAM_CONTEXT_COLS
         if col in row
     }
+    cluster_id = int(row["Cluster"])
 
     return PlayerDetail(
         player_id=row["player_id"],
         Player=row["Player"],
         Nation=str(row["Nation"]),
         Pos=str(row["Pos"]),
+        SubPos=str(row.get("SubPos", row["Pos"])),
         Squad=str(row["Squad"]),
         Comp=str(row["Comp"]),
         Age=float(row["Age"]),
@@ -36,7 +38,8 @@ def _build_player_detail(row, feature_cols: list[str]) -> PlayerDetail:
         Total_MP=int(row["Total_MP"]),
         Total_Starts=int(row["Total_Starts"]),
         Seasons_Included=str(row["Seasons_Included"]),
-        Cluster=int(row["Cluster"]),
+        Cluster=cluster_id,
+        Cluster_Label=cluster_labels[cluster_id],
         PC1=float(row["PC1"]),
         PC2=float(row["PC2"]),
         raw_stats=raw_stats,
@@ -66,6 +69,7 @@ def list_players_by_position(
         list[PlayerSummary] - Lista de resumos de jogadores que atendem aos critérios de filtro.
     """
     df = model.df_clustered.copy()
+    cluster_labels = model.get_cluster_labels()
 
     if search:
         mask = (
@@ -85,11 +89,13 @@ def list_players_by_position(
             Player=r["Player"],
             Nation=str(r["Nation"]),
             Pos=str(r["Pos"]),
+            SubPos=str(r.get("SubPos", r["Pos"])),
             Squad=str(r["Squad"]),
             Comp=str(r["Comp"]),
             Age=float(r["Age"]),
             Total_Min=int(r["Total_Min"]),
             Cluster=int(r["Cluster"]),
+            Cluster_Label=cluster_labels[int(r["Cluster"])],
         )
         for _, r in df.iterrows()
     ]
@@ -115,4 +121,5 @@ def get_player_profile(
     if match.empty:
         raise HTTPException(status_code=404, detail=f"Jogador '{player_id}' não encontrado em {position}.")
 
-    return _build_player_detail(match.iloc[0], model.feature_cols)
+    cluster_labels = model.get_cluster_labels()
+    return _build_player_detail(match.iloc[0], model.feature_cols, cluster_labels)
