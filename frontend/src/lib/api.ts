@@ -11,6 +11,17 @@ function apiUrl(path: string): URL {
   return new URL(`${baseUrl}${path}`);
 }
 
+export async function fetchAllPlayers(
+  signal?: AbortSignal
+): Promise<PlayerSummary[]> {
+  const res = await fetch(apiUrl("/players/all"), {
+    cache: "no-store",
+    signal,
+  });
+  if (!res.ok) throw new Error("Erro ao carregar lista global de jogadores");
+  return res.json();
+}
+
 export async function fetchPlayersByPosition(
   position: PositionCode,
   signal?: AbortSignal

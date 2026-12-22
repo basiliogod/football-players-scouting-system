@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  fetchAllPlayers,
   fetchClustersOverview,
   fetchPlayersByPosition,
   fetchScoutingRecommendations,
@@ -82,6 +83,14 @@ export function useScoutingDashboard() {
   const [preferredPlayerId, setPreferredPlayerId] = useState("");
   const [filters, setFilters] = useState(initialFilters);
 
+  // 1. Lista global (carregada 1 única vez no arranque)
+  const loadAllPlayers = useCallback(
+    (signal: AbortSignal) => fetchAllPlayers(signal),
+    []
+  );
+  const allPlayers = useRequest(loadAllPlayers);
+
+  // 2. Lista apenas da posição ativa (útil para manter a contagem/contexto da aba)
   const loadPlayers = useCallback(
     (signal: AbortSignal) => fetchPlayersByPosition(position, signal),
     [position]
@@ -93,13 +102,21 @@ export function useScoutingDashboard() {
   const players = useRequest(loadPlayers);
   const clusters = useRequest(loadClusters);
 
-  const matchingPlayers = useMemo(
-    () => filterPlayers(players.data ?? [], searchQuery),
-    [players.data, searchQuery]
+  // Se houver texto na pesquisa, filtra em TODAS as posições; se estiver vazio, mostra os da posição ativa
+  // (ou se preferires que mostre sempre todos no dropdown, usa apenas `allPlayers.data ?? []`)
+  const searchablePool = useMemo(
+    () => (searchQuery.trim() ? allPlayers.data ?? [] : players.data ?? []),
+    [searchQuery, allPlayers.data, players.data]
   );
+
+  const matchingPlayers = useMemo(
+    () => filterPlayers(searchablePool, searchQuery),
+    [searchablePool, searchQuery]
+  );
+
   const selectedPlayerId =
-    matchingPlayers.find((player) => player.player_id === preferredPlayerId)?.player_id ??
-    matchingPlayers[0]?.player_id ??
+    players.data?.find((p) => p.player_id === preferredPlayerId)?.player_id ??
+    players.data?.[0]?.player_id ??
     "";
 
   const loadScouting = useCallback(
@@ -124,12 +141,16 @@ export function useScoutingDashboard() {
     setPreferredPlayerId("");
   }
 
+  function selectPlayer(playerId: string) {
+    const found = allPlayers.data?.find((p) => p.player_id === playerId);
+    if (found && found.SubPos !== position) {
+      setPosition(found.SubPos as PositionCode);
+    }
+    setPreferredPlayerId(playerId);
+  }
+
   function searchPlayers(query: string) {
-    const matches = filterPlayers(players.data ?? [], query);
-    const currentId = selectedPlayerId || preferredPlayerId;
-    const nextPlayer = matches.find((player) => player.player_id === currentId) ?? matches[0];
     setSearchQuery(query);
-    if (nextPlayer) setPreferredPlayerId(nextPlayer.player_id);
   }
 
   return {
@@ -141,8 +162,9 @@ export function useScoutingDashboard() {
     searchPlayers,
     matchingPlayers,
     selectedPlayerId,
-    selectPlayer: setPreferredPlayerId,
+    selectPlayer,
     players,
+    allPlayersCount: allPlayers.data?.length ?? 0,
     clusters,
     scouting,
   };

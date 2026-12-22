@@ -6,6 +6,7 @@ class PlayerSummary(BaseModel):
     Player: str
     Nation: str
     Pos: str
+    SubPos: str
     Squad: str
     Comp: str
     Age: float

@@ -71,7 +71,7 @@ export default function ScoutingFilters({
           {matchingPlayers.length === 0 && <option value="">Sem jogadores para selecionar</option>}
           {matchingPlayers.map((p) => (
             <option key={p.player_id} value={p.player_id}>
-              {p.Player} ({p.Squad})
+              {p.Player} ({p.Squad}) • {p.SubPos}
             </option>
           ))}
         </select>

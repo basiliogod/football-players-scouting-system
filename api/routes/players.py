@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from api.dependencies import get_model
+from api.dependencies import VALID_POSITIONS, get_model
 from api.schemas import PlayerSummary, PlayerDetail
 from src.scouting_model import PositionScoutingModel
 from src.position_splitter import PositionDatasetSplitter
@@ -47,6 +47,50 @@ def _build_player_detail(row, feature_cols: list[str], cluster_labels: dict[int,
         team_stats=team_stats,
     )
 
+
+@router.get("/all", response_model=list[PlayerSummary])
+def list_all_players(search: str | None = Query(None, description="Filtrar por nome ou clube"),):
+    """
+    Lista todos os jogadores únicos de todas as 7 subposições numa única pesquisa.
+    
+    Entradas:
+        search: str | None - Texto para filtrar por nome ou clube
+    Saída:
+        list[PlayerSummary] - Lista de resumos de jogadores que atendem aos critérios de filtro, abrangendo todas as subposições.
+    """
+    results: list[PlayerSummary] = []
+
+    for pos in VALID_POSITIONS:
+        model = get_model(pos)
+        df = model.df_clustered
+        cluster_labels = model.get_cluster_labels()
+
+        if search:
+            mask = (
+                df["Player"].str.contains(search, case=False, na=False)
+                | df["Squad"].str.contains(search, case=False, na=False)
+            )
+            df = df[mask]
+
+        for _, r in df.iterrows():
+            results.append(
+                PlayerSummary(
+                    player_id=r["player_id"],
+                    Player=r["Player"],
+                    Nation=str(r["Nation"]),
+                    Pos=str(r["Pos"]),
+                    SubPos=pos,
+                    Squad=str(r["Squad"]),
+                    Comp=str(r["Comp"]),
+                    Age=float(r["Age"]),
+                    Total_Min=int(r["Total_Min"]),
+                    Cluster=int(r["Cluster"]),
+                    Cluster_Label=cluster_labels[int(r["Cluster"])],
+                )
+            )
+
+    results.sort(key=lambda p: p.Player)
+    return results
 
 @router.get("/{position}", response_model=list[PlayerSummary])
 def list_players_by_position(
