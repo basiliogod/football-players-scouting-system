@@ -151,6 +151,23 @@ export function useScoutingDashboard() {
 
   function searchPlayers(query: string) {
     setSearchQuery(query);
+    const trimmed = query.trim();
+    if (!trimmed) return;
+
+    // Procura na lista global (ou na posição atual caso a global ainda não tenha carregado)
+    const pool = allPlayers.data ?? players.data ?? [];
+    const matches = filterPlayers(pool, trimmed);
+
+    if (matches.length > 0) {
+      const currentId = selectedPlayerId || preferredPlayerId;
+      const keepCurrent = matches.find((p) => p.player_id === currentId);
+      const nextPlayer = keepCurrent ?? matches[0];
+
+      setPreferredPlayerId(nextPlayer.player_id);
+      if (nextPlayer.SubPos && nextPlayer.SubPos !== position) {
+        setPosition(nextPlayer.SubPos as PositionCode);
+      }
+    }
   }
 
   return {
