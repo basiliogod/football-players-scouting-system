@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Trophy, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Clock, Trophy, Users } from "lucide-react";
 import { useScoutingDashboard } from "@/hooks/useScoutingDashboard";
 import type { PositionCode, ScoutingResponse, SimilarPlayerItem } from "@/types/scouting";
 import ClusterScatterMap from "./ClusterScatterMap";
@@ -39,6 +39,22 @@ export default function ScoutingDashboard() {
     response: ScoutingResponse;
     candidate: SimilarPlayerItem;
   } | null>(null);
+  const [showColdStartNotice, setShowColdStartNotice] = useState(false);
+
+  const isAnyLoading = players.loading || clusters.loading || scouting.loading;
+
+  useEffect(() => {
+    if (!isAnyLoading) {
+      setShowColdStartNotice(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setShowColdStartNotice(true);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [isAnyLoading]);
 
   const scoutingData = scouting.data;
   const selectedCandidate =
@@ -100,6 +116,23 @@ export default function ScoutingDashboard() {
         />
 
         <section className="min-w-0 space-y-6 lg:col-span-9" aria-label="Resultados de scouting">
+          {showColdStartNotice && isAnyLoading && (
+            <div
+              role="status"
+              className="flex items-start gap-3 rounded-xl border border-amber-700/60 bg-amber-950/40 p-4 text-sm text-amber-200"
+            >
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 animate-pulse text-amber-400" />
+              <div>
+                <p className="font-semibold text-amber-100">
+                  A acordar o servidor de scouting...
+                </p>
+                <p className="mt-0.5 text-xs text-amber-200/80">
+                  Como a API está alojada no plano gratuito do Render, o primeiro pedido após inatividade pode demorar entre 30 a 45 segundos.
+                </p>
+              </div>
+            </div>
+          )}
+
           {scouting.loading && (
             <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-slate-400">
               <Users className="h-5 w-5 animate-pulse text-emerald-400" />
