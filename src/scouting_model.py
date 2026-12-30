@@ -6,7 +6,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
-from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.metrics.pairwise import cosine_similarity, euclidean_distances
 
 from src.position_splitter import PositionDatasetSplitter
 
@@ -28,6 +28,47 @@ class PositionScoutingModel:
     "AM": 3,
     "W": 3,
     "ST": 3,
+    }
+
+    # Pesos táticos por subposição para a Similaridade de Cosseno Ponderada
+    # Métricas não listadas assumem peso padrão 1.0
+    FEATURE_WEIGHTS = {
+        "GK": {
+            "Save%": 2.0, "SoTA_p90": 1.8, "Saves_p90": 1.8, "GA90": 1.6,
+            "CS%": 1.5, "CS_p90": 1.4, "PKsv_p90": 0.7, "PKA_p90": 0.5,
+            "PKm_p90": 0.3, "CrdY_p90": 0.3, "CrdR_p90": 0.2, "OG_p90": 0.2,
+        },
+        "CB": {
+            "TklW_p90": 2.0, "Int_p90": 2.0, "Fls_p90": 1.2, "Gls_p90": 1.3,
+            "Ast_p90": 1.2, "Sh/90": 1.0, "Crs_p90": 0.8,
+            "CrdY_p90": 0.5, "CrdR_p90": 0.3, "2CrdY_p90": 0.3, "OG_p90": 0.2,
+        },
+        "FB": {
+            "Crs_p90": 2.0, "TklW_p90": 1.8, "Int_p90": 1.7, "Ast_p90": 1.7,
+            "G+A_p90": 1.4, "Gls_p90": 1.2, "Sh/90": 1.1,
+            "CrdY_p90": 0.4, "CrdR_p90": 0.2, "2CrdY_p90": 0.2,
+        },
+        "DM_CM": {
+            "TklW_p90": 2.0, "Int_p90": 2.0, "Ast_p90": 1.6, "G+A_p90": 1.4,
+            "Gls_p90": 1.2, "Sh/90": 1.2, "Fld_p90": 1.1,
+            "CrdY_p90": 0.4, "CrdR_p90": 0.2, "2CrdY_p90": 0.2,
+        },
+        "AM": {
+            "G+A_p90": 2.0, "Ast_p90": 2.0, "Gls_p90": 1.8, "G-PK_p90": 1.8,
+            "Sh/90": 1.6, "SoT/90": 1.5, "Crs_p90": 1.3, "Fld_p90": 1.2,
+            "TklW_p90": 0.9, "Int_p90": 0.8, "Off_p90": 0.6,
+        },
+        "W": {
+            "G+A_p90": 2.0, "Ast_p90": 1.9, "Gls_p90": 1.8, "G-PK_p90": 1.8,
+            "Crs_p90": 1.8, "Sh/90": 1.6, "SoT/90": 1.5, "Fld_p90": 1.2,
+            "TklW_p90": 0.8, "Int_p90": 0.7, "Off_p90": 0.7,
+        },
+        "ST": {
+            "Gls_p90": 2.2, "G-PK_p90": 2.2, "G+A-PK_p90": 2.0, "Sh/90": 1.8,
+            "SoT/90": 1.7, "Ast_p90": 1.5, "G/Sh": 1.4, "G/SoT": 1.3,
+            "Off_p90": 1.0, "PK_p90": 0.6, "PKatt_p90": 0.6,
+            "TklW_p90": 0.7, "Int_p90": 0.5,
+        },
     }
 
     # Dicionário de mapeamento: (SubPosição, Métrica_Dominante) -> Rótulo Tático
@@ -84,7 +125,7 @@ class PositionScoutingModel:
         },
     }
 
-    def __init__(self, position_code: str, n_clusters: int | None = None, variance_threshold: float = 0.85, random_state: int = 42):
+    def __init__(self, position_code: str, n_clusters: int | None = None, variance_threshold: float = 0.85, cosine_weight: float = 0.70, random_state: int = 42):
         """
         Inicializa o modelo de scouting para uma posição específica, definindo o número de clusters e a variância explicada pelo PCA.
         Entradas:
@@ -99,6 +140,7 @@ class PositionScoutingModel:
 
         self.n_clusters = n_clusters if n_clusters is not None else self.DEFAULT_CLUSTERS[self.position_code]
         self.variance_threshold = variance_threshold
+        self.cosine_weight = cosine_weight
         self.random_state = random_state
 
         self.scaler = StandardScaler()
@@ -134,6 +176,37 @@ class PositionScoutingModel:
         ]
         # Garantir que não existem colunas com variância zero
         return [c for c in features if df[c].std() > 0]
+
+    def _compute_hybrid_similarity_matrix(self) -> np.ndarray:
+        """
+        Combina:
+        1) Similaridade de Cosseno Ponderada (estilo tático / proporção entre métricas)
+        2) Similaridade Euclidiana via kernel RBF no espaço PCA (magnitude / nível de produção)
+        Retorna matriz normalizada em [-1, 1] para manter compatibilidade com ((score + 1) / 2) * 100.
+
+        Entradas:
+        - Nenhuma (usa self.X_scaled e self.X_pca).
+        Saídas:
+        - Matriz de similaridade híbrida normalizada em [-1, 1].
+        """
+        pos_weights = self.FEATURE_WEIGHTS.get(self.position_code, {})
+        weight_vec = np.array([pos_weights.get(col, 1.0) for col in self.feature_cols], dtype=float)
+
+        # 1. Cosseno ponderado sobre X_scaled (em [0, 1])
+        X_weighted = self.X_scaled * weight_vec
+        cos_sim = cosine_similarity(X_weighted)
+        cos_norm = (cos_sim + 1.0) / 2.0
+
+        # 2. Distância Euclidiana no espaço PCA convertida via kernel RBF (em (0, 1])
+        dists = euclidean_distances(self.X_pca)
+        median_dist = np.median(dists[dists > 0]) if np.any(dists > 0) else 1.0
+        rbf_sim = np.exp(-dists / median_dist)
+
+        # Combinação híbrida em [0, 1]
+        hybrid_01 = (self.cosine_weight * cos_norm) + ((1.0 - self.cosine_weight) * rbf_sim)
+
+        # Converter de volta para [-1, 1] para não quebrar o cálculo na API (((scores + 1) / 2) * 100)
+        return (hybrid_01 * 2.0) - 1.0
 
     def evaluate_k_options(self, df_pos: pd.DataFrame, k_min: int = 2, k_max: int = 7) -> pd.DataFrame:
         """
@@ -197,8 +270,8 @@ class PositionScoutingModel:
 
         self.df_clustered = pd.concat([df, extra_df], axis=1)
 
-        # Calcular matriz de Similaridade de Cosseno sobre as métricas individuais padronizadas
-        self.similarity_matrix = cosine_similarity(self.X_scaled)
+        # Matriz de similaridade híbrida (Cosseno Ponderado + RBF no espaço PCA)
+        self.similarity_matrix = self._compute_hybrid_similarity_matrix()
 
         return self.df_clustered
 
