@@ -19,7 +19,6 @@ interface ScoutingFiltersProps {
   matchingPlayers: PlayerSummary[];
   selectedPlayerId: string;
   onSelectPlayer: (playerId: string) => void;
-  playerCount: number;
   playersLoading: boolean;
   playersError: string | null;
 }
@@ -32,7 +31,6 @@ export default function ScoutingFilters({
   matchingPlayers,
   selectedPlayerId,
   onSelectPlayer,
-  playerCount,
   playersLoading,
   playersError,
 }: ScoutingFiltersProps) {
@@ -46,15 +44,12 @@ export default function ScoutingFilters({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="scouting-player" className="block text-xs font-medium text-slate-300">
-          Jogador de Referência ({playerCount})
-        </label>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
           <input
             type="text"
             aria-label="Pesquisar por nome ou clube"
-            placeholder="Filtrar nome ou clube..."
+            placeholder="Pesquisar nome ou clube..."
             value={searchQuery}
             onChange={(e) => onSearch(e.target.value)}
             className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
@@ -63,6 +58,7 @@ export default function ScoutingFilters({
 
         <select
           id="scouting-player"
+          aria-label="Selecionar jogador"
           value={selectedPlayerId}
           onChange={(e) => onSelectPlayer(e.target.value)}
           disabled={matchingPlayers.length === 0}
@@ -79,9 +75,7 @@ export default function ScoutingFilters({
         {playersError && <p role="alert" className="text-xs text-rose-300">{playersError}</p>}
         {!playersLoading && !playersError && matchingPlayers.length === 0 && (
           <p role="status" className="text-xs text-slate-400">
-            {playerCount === 0
-              ? "Não há jogadores nesta posição."
-              : "Nenhum jogador corresponde à pesquisa."}
+            Nenhum jogador corresponde à pesquisa.
           </p>
         )}
       </div>

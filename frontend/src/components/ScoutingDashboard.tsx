@@ -3,27 +3,15 @@
 import { useEffect, useState } from "react";
 import { Clock, Trophy, Users } from "lucide-react";
 import { useScoutingDashboard } from "@/hooks/useScoutingDashboard";
-import type { PositionCode, ScoutingResponse, SimilarPlayerItem } from "@/types/scouting";
+import type { ScoutingResponse, SimilarPlayerItem } from "@/types/scouting";
 import ClusterScatterMap from "./ClusterScatterMap";
 import PlayerSummaryCard from "./PlayerSummaryCard";
 import RadarComparison from "./RadarComparison";
 import RecommendationsTable from "./RecommendationsTable";
 import ScoutingFilters from "./ScoutingFilters";
 
-const POSITIONS: { code: PositionCode; label: string }[] = [
-  { code: "ST", label: "Pontas-de-Lança (ST)" },
-  { code: "W", label: "Extremos (W)" },
-  { code: "AM", label: "Médios Ofensivos (AM)" },
-  { code: "DM_CM", label: "Médios Centro (DM/CM)" },
-  { code: "FB", label: "Laterais (FB)" },
-  { code: "CB", label: "Centrais (CB)" },
-  { code: "GK", label: "Guarda-Redes (GK)" },
-];
-
 export default function ScoutingDashboard() {
   const {
-    position,
-    changePosition,
     filters,
     setFilters,
     searchQuery,
@@ -31,7 +19,7 @@ export default function ScoutingDashboard() {
     matchingPlayers,
     selectedPlayerId,
     selectPlayer,
-    players,
+    allPlayers,
     clusters,
     scouting,
   } = useScoutingDashboard();
@@ -41,7 +29,7 @@ export default function ScoutingDashboard() {
   } | null>(null);
   const [showColdStartNotice, setShowColdStartNotice] = useState(false);
 
-  const isAnyLoading = players.loading || clusters.loading || scouting.loading;
+  const isAnyLoading = allPlayers.loading || clusters.loading || scouting.loading;
 
   useEffect(() => {
     if (!isAnyLoading) {
@@ -65,7 +53,7 @@ export default function ScoutingDashboard() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
               <Trophy className="h-6 w-6" />
@@ -79,25 +67,6 @@ export default function ScoutingDashboard() {
               </p>
             </div>
           </div>
-
-          {/* Seletor rápido de Macro-Posição */}
-          <div className="flex flex-wrap gap-1.5 rounded-lg bg-slate-950 p-1">
-            {POSITIONS.map((pos) => (
-              <button
-                key={pos.code}
-                type="button"
-                aria-pressed={position === pos.code}
-                onClick={() => changePosition(pos.code)}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                  position === pos.code
-                    ? "bg-emerald-500 text-slate-950 shadow"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                {pos.label}
-              </button>
-            ))}
-          </div>
         </div>
       </header>
 
@@ -110,9 +79,8 @@ export default function ScoutingDashboard() {
           matchingPlayers={matchingPlayers}
           selectedPlayerId={selectedPlayerId}
           onSelectPlayer={selectPlayer}
-          playerCount={players.data?.length ?? 0}
-          playersLoading={players.loading}
-          playersError={players.error}
+          playersLoading={allPlayers.loading}
+          playersError={allPlayers.error}
         />
 
         <section className="min-w-0 space-y-6 lg:col-span-9" aria-label="Resultados de scouting">
