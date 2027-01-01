@@ -125,6 +125,9 @@ class PositionScoutingModel:
         },
     }
 
+    # Métricas defensivas de volume que sofrem viés de equipa dominante
+    DEFENSIVE_VOLUME_COLS = {"TklW_p90", "Int_p90"}
+
     def __init__(self, position_code: str, n_clusters: int | None = None, variance_threshold: float = 0.85, cosine_weight: float = 0.70, random_state: int = 42):
         """
         Inicializa o modelo de scouting para uma posição específica, definindo o número de clusters e a variância explicada pelo PCA.
@@ -208,6 +211,30 @@ class PositionScoutingModel:
         # Converter de volta para [-1, 1] para não quebrar o cálculo na API (((scores + 1) / 2) * 100)
         return (hybrid_01 * 2.0) - 1.0
 
+    def _apply_dominance_adjustment(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Aplica um ajuste suave nas métricas defensivas de volume (TklW_p90, Int_p90)
+        usando PPM como proxy de dominância da equipa (alternativa ao PAdj na ausência
+        da coluna de posse de bola nos datasets de 2025/26 e 2026/27).
+
+        Entradas:
+        - df: DataFrame contendo os dados da posição.
+        Saídas:
+        - DataFrame ajustado com métricas defensivas ponderadas pelo fator de dominância.
+        """
+        df_adj = df.copy()
+        if "PPM" not in df_adj.columns:
+            return df_adj
+
+        ppm = pd.to_numeric(df_adj["PPM"], errors="coerce").fillna(1.40)
+        factor = (1.0 + 0.25 * (ppm - 1.40)).clip(lower=0.85, upper=1.20)
+
+        for col in self.DEFENSIVE_VOLUME_COLS:
+            if col in df_adj.columns:
+                df_adj[col] = df_adj[col] * factor
+
+        return df_adj
+
     def evaluate_k_options(self, df_pos: pd.DataFrame, k_min: int = 2, k_max: int = 7) -> pd.DataFrame:
         """
         Calcula Inércia (Cotovelo) e Silhouette Score para apoiar a escolha de K.
@@ -247,8 +274,11 @@ class PositionScoutingModel:
         df = df_pos.copy().reset_index(drop=True)
         self.feature_cols = self._extract_individual_features(df)
 
+        # Aplicar ajuste suave de dominância (PPM) apenas aos dados que entram no modelo
+        df_for_model = self._apply_dominance_adjustment(df)
+
         # Padronizar as métricas individuais e aplicar PCA
-        X_raw = df[self.feature_cols].fillna(0)
+        X_raw = df_for_model[self.feature_cols].fillna(0)
         self.X_scaled = self.scaler.fit_transform(X_raw)
         self.X_pca = self.pca.fit_transform(self.X_scaled)
 
