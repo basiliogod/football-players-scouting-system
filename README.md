@@ -8,7 +8,7 @@
 
 An end-to-end, production-ready **Football Player Scouting & Recruitment Platform** covering the **Top 5 European Leagues** (*Premier League, La Liga, Bundesliga, Serie A, Ligue 1*) across three consecutive seasons (**2024/25, 2025/26, and 2026/27**).
 
-The system transforms raw multi-season match logs into recency-weighted player profiles, segments athletes into **7 mutually exclusive tactical sub-positions** (resolving hybrid roles without duplication), discovers latent tactical archetypes via **Principal Component Analysis (PCA)** and **K-Means Clustering**, ranks recruitment targets using **Cosine Similarity**, and delivers interactive visual comparisons through a **FastAPI + Next.js** web application backed by an automated **MLOps retraining pipeline**.
+The system transforms raw multi-season match logs into recency-weighted player profiles, segments athletes into **7 mutually exclusive tactical sub-positions** (resolving hybrid roles without duplication), adjusts defensive volume for team dominance, discovers latent tactical archetypes via **Principal Component Analysis (PCA)** and **K-Means Clustering** with **dynamic semantic labels**, ranks recruitment targets using a **Hybrid Similarity Engine (Weighted Cosine + RBF-PCA Distance)**, and delivers interactive visual comparisons through a **FastAPI + Next.js** web application backed by an automated **MLOps retraining pipeline**.
 
 ---
 
@@ -31,22 +31,29 @@ The system transforms raw multi-season match logs into recency-weighted player p
   - **Attacking Midfielders (`AM`)**
   - **Wingers (`W`)**
   - **Strikers (`ST`)**
-- **Hybrid Role Resolution:** Players listed with dual positions (e.g., `DF,MF` or `FW,MF`) are disambiguated using positional ordering combined with on-pitch statistical indicators (such as crossing volume `Crs_p90`, shooting rates `Sh/90`, and defensive actions `TklW_p90` / `Int_p90`).
+- **Hybrid Role Resolution:** Players listed with dual positions (e.g., `DF,MF` or `FW,MF`) are disambiguated using positional ordering combined with on-pitch statistical indicators (such as crossing volume `Crs_p90`, shooting rates `Sh/90`, and goal contributions `G+A_p90`).
 - **Strict Individual vs. Team Context Separation:** Retains team-level context metrics (`PPM`, `W_p90`, `+/-90`, `On-Off`, `Min%`) for scouting dashboards while strictly excluding them from unsupervised modeling inputs so clustering reflects individual tactical style rather than club strength.
 
-### 3. Unsupervised Modeling & Similarity Engine (`src/scouting_model.py`)
+### 3. Unsupervised Modeling & Hybrid Similarity Engine (`src/scouting_model.py`)
 Each sub-position is modeled independently via `PositionScoutingModel`:
+- **Team-Dominance Adjustment (PAdj Proxy):** Applies a soft, bounded scaling factor (`[0.85, 1.20]`) based on team `PPM` to defensive volume metrics (`TklW_p90`, `Int_p90`) strictly prior to modeling—correcting for the lower defensive action counts of dominant, high-possession sides while preserving raw statistics for UI display.
 - **Standardization & Dimensionality Reduction:** Applies `StandardScaler` followed by **PCA** retaining $\ge 85\%$ of total explained variance, plus `PC1` and `PC2` projections for 2D tactical mapping.
-- **Tactical Archetype Clustering (`K-Means`):** Evaluates cluster cohesion via **Elbow Inertia** and **Silhouette Score**, partitioning players into interpretable tactical archetypes across each sub-position.
-- **Cosine Similarity & Percentile Profiling:** Computes pairwise **Cosine Similarity** (`0–100%`) across standardized individual features and pre-computes within-position percentiles (`0–100`) for multi-axis radar comparisons.
-- **Artifact Serialization:** Persists complete trained pipelines (`scaler`, `pca`, `kmeans`, `similarity_matrix`, and enriched DataFrames) as compressed `.joblib` artifacts alongside enriched CSV exports in `data/clustered/`.
+- **Tactical Archetype Clustering & Dynamic Semantic Naming (`K-Means`):** Evaluates cluster cohesion via **Elbow Inertia** and **Silhouette Score**, partitioning players into interpretable tactical archetypes. Cluster centroids are automatically labeled with unique, domain-specific tactical names (`get_cluster_labels()`), ensuring robustness across automated retrains when cluster IDs shift.
+- **Weighted Hybrid Similarity (`70%` Weighted Cosine + `30%` RBF-PCA):**
+  - **Weighted Cosine Similarity:** Applies role-specific tactical feature weights (`FEATURE_WEIGHTS`) so core metrics (e.g., `Save%`, `Gls_p90`, `Ast_p90`, `TklW_p90`, `Crs_p90`) drive style matching while rare/noisy events (`OG_p90`, `CrdR_p90`, `PKm_p90`) are down-weighted.
+  - **Euclidean RBF Kernel in PCA Space:** Incorporates absolute production magnitude so elite players are matched with candidates operating at a comparable output level.
+- **Percentile Profiling & Serialization:** Pre-computes within-position percentiles (`0–100`) for multi-axis radar comparisons and persists complete pipelines (`scaler`, `pca`, `kmeans`, `similarity_matrix`, and enriched DataFrames) as compressed `.joblib` artifacts alongside enriched CSV exports in `data/clustered/`.
 
 ### 4. Production REST API (`api/`) & Interactive Web App (`frontend/`)
-- **FastAPI Backend (`api/`):** Loads all 7 serialized `.joblib` models into memory at startup (`lifespan`) and exposes typed REST endpoints (`/api/v1/players`, `/api/v1/scouting`, `/api/v1/clusters`) with Pydantic validation and CORS support.
-- **Next.js Frontend (`frontend/`):** Responsive dark-mode scouting dashboard featuring real-time player search across all 7 sub-positions, age/minutes/league/cluster filters, interactive **Percentile Radar Charts**, **2D PCA Tactical Scatter Maps**, and ranked similarity tables.
+- **FastAPI Backend (`api/`):** Loads all 7 serialized `.joblib` models into memory at startup (`lifespan`) and exposes typed REST endpoints (`/api/v1/players/all`, `/api/v1/players/{position}`, `/api/v1/scouting`, `/api/v1/clusters`) with Pydantic validation, semantic cluster labels, and CORS support.
+- **Next.js Frontend (`frontend/`):** Responsive dark-mode scouting dashboard featuring:
+  - Unified **global player search** across all 7 sub-positions (auto-switching the active role tab upon selection).
+  - Real-time age, minutes, league, and same-cluster filters.
+  - Interactive **Percentile Radar Charts**, **2D PCA Tactical Scatter Maps** with semantic cluster legends, and ranked similarity tables.
+  - Graceful **Render free-tier cold-start notice** triggered automatically if the initial API wake-up exceeds 3 seconds.
 
 ### 5. Automated MLOps Retraining Workflow (`.github/workflows/update_scouting_models.yml`)
-- Scheduled **GitHub Actions** pipeline running twice weekly (`Mon & Thu at 08:00 UTC`) that queries the Kaggle API for updates to the `2026/2027` dataset, checks file diffs, triggers `scripts/update_pipeline.py` only when new match data is detected, commits updated `.joblib` and `.csv` artifacts, and automatically triggers zero-downtime redeployment on **Render**.
+- Scheduled **GitHub Actions** pipeline running twice weekly (`Mon & Thu at 08:00 UTC`) that queries the Kaggle API for updates to the `2026/2027` dataset, checks file diffs, triggers `scripts/update_pipeline.py` only when new match data is detected, commits updated `.joblib` and `.csv` artifacts across `data/raw/`, `data/processed/`, `data/clustered/`, and `models/`, and automatically triggers zero-downtime redeployment on **Render**.
 
 ---
 
@@ -75,9 +82,9 @@ football-players-scouting-system/
 │
 ├── api/                                   # FastAPI backend (deployed on Render)
 │   ├── routes/
-│   │   ├── players.py                     # Player listing & detailed percentile profile endpoints
-│   │   ├── scouting.py                    # Cosine similarity recommendation engine endpoint
-│   │   └── clusters.py                    # 2D PCA coordinates & cluster centroid profiles
+│   │   ├── players.py                     # Global & positional player listing + detailed profiles
+│   │   ├── scouting.py                    # Hybrid similarity recommendation engine endpoint
+│   │   └── clusters.py                    # 2D PCA coordinates, centroids & semantic labels
 │   ├── dependencies.py                    # In-memory .joblib model loader & validation
 │   ├── main.py                            # FastAPI app initialization, lifespan & CORS config
 │   ├── schemas.py                         # Pydantic response contracts
@@ -86,7 +93,8 @@ football-players-scouting-system/
 ├── frontend/                              # Next.js web application (deployed on Vercel)
 │   ├── src/
 │   │   ├── app/                           # App Router pages & global styling
-│   │   ├── components/                    # RadarComparison, ClusterScatterMap, RecommendationsTable
+│   │   ├── components/                    # ScoutingDashboard, ScoutingFilters, RadarComparison, ...
+│   │   ├── hooks/                         # useScoutingDashboard (state, abortable requests & global search)
 │   │   ├── lib/api.ts                     # Typed API client
 │   │   └── types/scouting.ts              # TypeScript interfaces
 │   └── package.json
@@ -114,7 +122,7 @@ football-players-scouting-system/
 ├── src/                                   # Core Python ML & ETL package
 │   ├── data_processor.py                  # Multi-season cleaning, Per-90 & recency weighting
 │   ├── position_splitter.py               # Exclusive 7 sub-position tactical segmentation
-│   └── scouting_model.py                  # StandardScaler, PCA, K-Means, Cosine Similarity & persistence
+│   └── scouting_model.py             # Dominance adjustment, PCA, K-Means, semantic labels & hybrid similarity
 │
 ├── main.py                                # Interactive CLI runner for local pipeline execution
 ├── requirements.txt                       # Full local development dependencies
