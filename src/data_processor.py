@@ -15,6 +15,30 @@ class ScoutingDataProcessor:
     5. Exportar o dataset geral processado para um CSV.
     """
 
+    PLAYER_NAME_ALIASES = {
+        # Acentos e grafias alternativas
+        "che adams": "Ché Adams",
+        "moussa niakhate": "Moussa Niakhaté",
+        "kaishu sano": "Kaishū Sano",
+        "alex baena": "Álex Baena",
+        "igor matanovic": "Igor Matanović",
+        "matvei safonov": "Matvey Safonov",
+        "yeremi pino": "Yéremy Pino",
+        "enrico del prato": "Enrico Delprato",
+
+        # Diminutivos, nomes compostos e nomes curtos
+        "javier guerra": "Javi Guerra",
+        "andrew robertson": "Andy Robertson",
+        "hákon arnar haraldsson": "Hákon Haraldsson",
+        "nicolás paz": "Nico Paz",
+        "nicolas paz": "Nico Paz",
+        "leo skiri østigård": "Leo Østigård",
+        "abdoulaye niakhate ndiaye": "Abdoulaye Ndiaye",
+        "alejandro jiménez": "Álex Jiménez",
+        "mohamed amine sbai": "Amine Sbai",
+        "abdulai juma bah": "Juma Bah",
+    }
+
     def __init__(self, raw_dir: str = "data/raw", processed_dir: str = "data/processed", min_total_minutes: int = 900):
         """
         Inicializa o processador de dados de scouting.
@@ -81,6 +105,13 @@ class ScoutingDataProcessor:
             return True
         return False
 
+    def _canonicalize_player_names(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["Player"] = df["Player"].apply(
+            lambda name: self.PLAYER_NAME_ALIASES.get(str(name).strip().lower(), str(name).strip())
+        )
+        return df
+
     def _clean_and_aggregate_season(self, df: pd.DataFrame, season_name: str, order: int) -> pd.DataFrame:
         """
         Limpa uma época e consolida jogadores que mudaram de clube a meio da época.
@@ -93,6 +124,7 @@ class ScoutingDataProcessor:
             pd.DataFrame: DataFrame limpo e agregado da época.
         """
         df = df.copy()
+        df = self._canonicalize_player_names(df)
         df["Born"] = pd.to_numeric(df["Born"], errors="coerce").fillna(0).astype(int)
         df["Min"] = pd.to_numeric(df["Min"], errors="coerce").fillna(0)
         df = df[df["Min"] > 0].copy()
