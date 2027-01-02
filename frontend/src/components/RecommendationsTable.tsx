@@ -1,5 +1,6 @@
 "use client";
 
+import { Bookmark } from "lucide-react";
 import { SimilarPlayerItem } from "@/types/scouting";
 
 interface RecommendationsTableProps {
@@ -7,6 +8,8 @@ interface RecommendationsTableProps {
   features: string[];
   selectedCandidateId: string | null;
   onSelectCandidate: (player: SimilarPlayerItem) => void;
+  isInWatchlist: (playerId: string) => boolean;
+  onToggleWatchlist: (player: SimilarPlayerItem) => void;
 }
 
 export default function RecommendationsTable({
@@ -14,6 +17,8 @@ export default function RecommendationsTable({
   features,
   selectedCandidateId,
   onSelectCandidate,
+  isInWatchlist,
+  onToggleWatchlist,
 }: RecommendationsTableProps) {
   const displayMetrics = features.slice(0, 5);
 
@@ -29,7 +34,7 @@ export default function RecommendationsTable({
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 shadow-lg">
       <div className="border-b border-slate-800 px-5 py-4">
         <h3 className="text-base font-semibold text-white">
-          Top Jogadores Semelhantes (Ranking por Similaridade de Cosseno)
+          Top Jogadores Semelhantes (Ranking por Similaridade Híbrida)
         </h3>
         <p className="text-xs text-slate-400">
           Clica numa linha para sobrepor o jogador no Gráfico de Radar
@@ -52,11 +57,13 @@ export default function RecommendationsTable({
                   {m.replace("_p90", "/90")}
                 </th>
               ))}
+              <th className="px-3 py-3 text-center">Guardar</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70">
             {recommendations.map((player, idx) => {
               const isSelected = player.player_id === selectedCandidateId;
+              const isSaved = isInWatchlist(player.player_id);
               return (
                 <tr
                   key={player.player_id}
@@ -117,6 +124,29 @@ export default function RecommendationsTable({
                       {player.raw_stats[m] ?? "-"}
                     </td>
                   ))}
+                  <td className="px-3 py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleWatchlist(player);
+                      }}
+                      aria-label={
+                        isSaved
+                          ? `Remover ${player.Player} da watchlist`
+                          : `Guardar ${player.Player} na watchlist`
+                      }
+                      className={`rounded-lg p-1.5 transition ${
+                        isSaved
+                          ? "bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
+                          : "text-slate-500 hover:bg-slate-800 hover:text-emerald-400"
+                      }`}
+                    >
+                      <Bookmark
+                        className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`}
+                      />
+                    </button>
+                  </td>
                 </tr>
               );
             })}

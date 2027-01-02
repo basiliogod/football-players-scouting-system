@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Trophy, Users } from "lucide-react";
+import { Bookmark, Clock, Trophy, Users } from "lucide-react";
 import { useScoutingDashboard } from "@/hooks/useScoutingDashboard";
-import type { ScoutingResponse, SimilarPlayerItem } from "@/types/scouting";
+import { useWatchlist } from "@/hooks/useWatchlist";
+import type { PositionCode, ScoutingResponse, SimilarPlayerItem } from "@/types/scouting";
 import ClusterScatterMap from "./ClusterScatterMap";
 import PlayerSummaryCard from "./PlayerSummaryCard";
 import RadarComparison from "./RadarComparison";
 import RecommendationsTable from "./RecommendationsTable";
 import ScoutingFilters from "./ScoutingFilters";
+import WatchlistDrawer from "./WatchlistDrawer";
 
 export default function ScoutingDashboard() {
   const {
@@ -23,6 +25,8 @@ export default function ScoutingDashboard() {
     clusters,
     scouting,
   } = useScoutingDashboard();
+  const watchlist = useWatchlist();
+  const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [candidateChoice, setCandidateChoice] = useState<{
     response: ScoutingResponse;
     candidate: SimilarPlayerItem;
@@ -50,6 +54,8 @@ export default function ScoutingDashboard() {
       ? candidateChoice.candidate
       : scoutingData?.recommendations[0] ?? null;
 
+  const activeSubPos = (scoutingData?.target.SubPos ?? "ST") as PositionCode;
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-900/90 backdrop-blur">
@@ -67,6 +73,20 @@ export default function ScoutingDashboard() {
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setWatchlistOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500 hover:text-emerald-400"
+          >
+            <Bookmark className="h-4 w-4 text-emerald-400" />
+            <span>Watchlist</span>
+            {watchlist.count > 0 && (
+              <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                {watchlist.count}
+              </span>
+            )}
+          </button>
         </div>
       </header>
 
@@ -113,7 +133,15 @@ export default function ScoutingDashboard() {
             </p>
           )}
 
-          {scoutingData && <PlayerSummaryCard target={scoutingData.target} />}
+          {scoutingData && (
+            <PlayerSummaryCard
+              target={scoutingData.target}
+              isSaved={watchlist.isInWatchlist(scoutingData.target.player_id)}
+              onToggleWatchlist={() =>
+                watchlist.togglePlayer(scoutingData.target, activeSubPos)
+              }
+            />
+          )}
 
           <div className={scoutingData ? "grid grid-cols-1 gap-6 xl:grid-cols-2" : undefined}>
             {scoutingData && (
@@ -143,11 +171,29 @@ export default function ScoutingDashboard() {
               recommendations={scoutingData.recommendations}
               features={scoutingData.feature_labels}
               selectedCandidateId={selectedCandidate?.player_id ?? null}
-              onSelectCandidate={(candidate) => setCandidateChoice({ response: scoutingData, candidate })}
+              onSelectCandidate={(candidate) =>
+                setCandidateChoice({ response: scoutingData, candidate })
+              }
+              isInWatchlist={watchlist.isInWatchlist}
+              onToggleWatchlist={(player) =>
+                watchlist.togglePlayer(player, activeSubPos)
+              }
             />
           )}
         </section>
       </main>
+
+      <WatchlistDrawer
+        open={watchlistOpen}
+        onClose={() => setWatchlistOpen(false)}
+        items={watchlist.items}
+        onRemove={watchlist.removePlayer}
+        onClear={watchlist.clearWatchlist}
+        onExportCsv={watchlist.exportToCsv}
+        onOpenPlayer={(playerId) => {
+          selectPlayer(playerId);
+        }}
+      />
     </div>
   );
 }
